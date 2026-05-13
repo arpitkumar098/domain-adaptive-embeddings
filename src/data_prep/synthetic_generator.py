@@ -185,6 +185,7 @@ class SyntheticDataGenerator:
         
         For each chunk, generates self.queries_per_chunk queries of varying types.
         Saves progress periodically in case of interruption.
+        Supports resuming from previous runs by skipping already-processed chunks.
         
         Args:
             chunks: List of chunk dicts from DocumentChunker
@@ -197,19 +198,36 @@ class SyntheticDataGenerator:
         chunks_to_process = chunks[:max_chunks] if max_chunks else chunks
         all_pairs = []
         failed_count = 0
+        consecutive_failures = 0
+
+        # Resume support: load existing pairs and skip processed chunks
+        existing_file = self.output_dir / "synthetic_pairs.jsonl"
+        processed_chunk_ids = set()
+        if existing_file.exists():
+            with open(existing_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        pair = json.loads(line)
+                        all_pairs.append(pair)
+                        processed_chunk_ids.add(pair.get("chunk_id", ""))
+            if processed_chunk_ids:
+                console.print(
+                    f"[cyan]Resuming: found {len(all_pairs)} existing pairs "
+                    f"from {len(processed_chunk_ids)} chunks. Skipping those.[/cyan]"
+                )
+
+        remaining = [c for c in chunks_to_process if c["chunk_id"] not in processed_chunk_ids]
 
         console.print(
-            f"[bold blue]Generating queries for {len(chunks_to_process)} chunks "
+            f"[bold blue]Generating queries for {len(remaining)} chunks "
             f"({self.queries_per_chunk} queries/chunk)...[/bold blue]"
         )
         console.print(
-            f"[dim]Expected output: ~{len(chunks_to_process) * self.queries_per_chunk} "
-            f"training pairs[/dim]"
+            f"[dim]Expected output: ~{len(remaining) * self.queries_per_chunk} "
+            f"new training pairs[/dim]"
         )
 
-        for i, chunk in enumerate(
-            track(chunks_to_process, description="Generating synthetic queries...")
-        ):
+        for i, chunk in enumerate(remaining):
             try:
                 # Randomly select query types for diversity
                 query_types = random.sample(
@@ -219,34 +237,40 @@ class SyntheticDataGenerator:
 
                 pairs = self._generate_queries_for_chunk(chunk, query_types)
                 all_pairs.extend(pairs)
+                consecutive_failures = 0
 
                 # Periodic save (safety net against crashes/API failures)
                 if (i + 1) % save_every == 0:
-                    self._save_pairs(all_pairs, "pairs_in_progress.jsonl")
+                    self._save_pairs(all_pairs, "synthetic_pairs.jsonl")
                     console.print(
                         f"[dim]  Checkpoint: {len(all_pairs)} pairs saved "
-                        f"({i + 1}/{len(chunks_to_process)} chunks)[/dim]"
+                        f"({i + 1}/{len(remaining)} new chunks)[/dim]"
                     )
 
-                # Rate limiting — be gentle with free tier
-                time.sleep(4)
+                # Rate limiting — Groq free tier needs ~8s between requests
+                time.sleep(8)
 
             except Exception as e:
                 failed_count += 1
+                consecutive_failures += 1
                 console.print(
                     f"[yellow]Warning: Failed on chunk {chunk['chunk_id']}: {e}[/yellow]"
                 )
-                if failed_count > 10:
+                # Save progress before potential exit
+                self._save_pairs(all_pairs, "synthetic_pairs.jsonl")
+                if consecutive_failures > 15:
                     console.print(
-                        "[bold red]Too many failures. Check your API key and rate limits.[/bold red]"
+                        f"[bold red]15 consecutive failures. Saving {len(all_pairs)} pairs and stopping.[/bold red]"
                     )
                     break
+                # Extra cooldown after failure
+                time.sleep(15)
 
         # Final save
         output_file = "synthetic_pairs.jsonl"
         self._save_pairs(all_pairs, output_file)
         console.print(
-            f"\n[bold green]✓ Generated {len(all_pairs)} training pairs "
+            f"\n[bold green]Generated {len(all_pairs)} total training pairs "
             f"({failed_count} failures)[/bold green]"
         )
 
@@ -337,7 +361,7 @@ Output ONLY the JSON array, nothing else."""
 
         return prompt
 
-    def _call_llm(self, prompt: str, max_retries: int = 3) -> Optional[str]:
+    def _call_llm(self, prompt: str, max_retries: int = 5) -> Optional[str]:
         """Call the LLM with retry logic for rate limits."""
         for attempt in range(max_retries):
             try:
@@ -359,8 +383,8 @@ Output ONLY the JSON array, nothing else."""
             except Exception as e:
                 error_str = str(e)
                 # Retry on rate limits with exponential backoff
-                if "429" in error_str or "RESOURCE_EXHAUSTED" in error_str:
-                    wait_time = 15 * (2 ** attempt)  # 15s, 30s, 60s
+                if "429" in error_str or "RESOURCE_EXHAUSTED" in error_str or "rate" in error_str.lower():
+                    wait_time = 20 * (2 ** attempt)  # 20s, 40s, 80s, 160s, 320s
                     console.print(
                         f"[yellow]Rate limited (attempt {attempt + 1}/{max_retries}). "
                         f"Waiting {wait_time}s...[/yellow]"

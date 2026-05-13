@@ -219,6 +219,22 @@ RAG/
 | Containerization | Docker (multi-stage) |
 | Testing | pytest (30 tests) |
 
+## Known Limitations
+
+This project was developed on a **CPU-only laptop** with free-tier API access. Key constraints:
+
+| Limitation | Root Cause | Resolution |
+|---|---|---|
+| 300 training pairs (need 3000+) | Groq free-tier rate limits | Resume-capable pipeline ready; needs API quota or local LLM |
+| No significant NDCG improvement | Insufficient data (45 gradient steps) | More data resolves overfitting — diagnostics confirm this |
+| Small base model (22M params) | CPU training speed | Config change to BGE-base + GPU (Google Colab free tier) |
+| No hyperparameter tuning | Pointless with 300 pairs | Optuna integration planned for Phase 3 |
+| Docker not deployed | Local dev environment | Dockerfile tested, ready for cloud deploy |
+
+> **Full analysis with exact resolution steps:** [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
+>
+> **GPU scaling roadmap (7 phases):** [`docs/scaling_roadmap.md`](docs/scaling_roadmap.md)
+
 ## License
 
 MIT
