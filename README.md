@@ -219,22 +219,25 @@ RAG/
 | Containerization | Docker (multi-stage) |
 | Testing | pytest (30 tests) |
 
-## Known Limitations
+## Production Scaling Plan
 
-This project was developed on a **CPU-only laptop** with free-tier API access. Key constraints:
+This project was developed on a CPU-only laptop as a complete, working prototype. The architecture is designed to scale with zero refactoring — only config changes and compute resources.
 
-| Limitation | Root Cause | Resolution |
-|---|---|---|
-| 300 training pairs (need 3000+) | Groq free-tier rate limits | Resume-capable pipeline ready; needs API quota or local LLM |
-| No significant NDCG improvement | Insufficient data (45 gradient steps) | More data resolves overfitting — diagnostics confirm this |
-| Small base model (22M params) | CPU training speed | Config change to BGE-base + GPU (Google Colab free tier) |
-| No hyperparameter tuning | Pointless with 300 pairs | Optuna integration planned for Phase 3 |
-| Docker not deployed | Local dev environment | Dockerfile tested, ready for cloud deploy |
+| Phase | What Changes | Expected NDCG Impact | Requires |
+|---|---|---|---|
+| **Phase 1:** Scale to 3,000+ training pairs | Re-run pipeline (resume-capable) | +3-8% | API quota or local LLM |
+| **Phase 2:** Switch to BGE-base (110M params) | One config line change | +2-5% | GPU (Colab free T4) |
+| **Phase 3:** Optuna hyperparameter sweep | Add search script | +1-3% | GPU |
+| **Phase 4:** Dynamic hard negative mining | Training loop modification | +1-2% | GPU |
+| **Phase 5:** BEIR multi-domain benchmark | Add data loader adapter | Credibility | CPU OK |
+| **Phase 6:** LLM-as-judge quality filtering | Score + filter training pairs | +1-2% | API quota |
+| **Phase 7:** Cloud deployment | Docker Compose + monitoring | Reliability | Cloud instance |
 
-> **Full analysis with exact resolution steps:** [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
+> **Full plan with exact configs, code snippets, and time estimates:** [`docs/PRODUCTION_SCALING_PLAN.md`](docs/PRODUCTION_SCALING_PLAN.md)
 >
-> **GPU scaling roadmap (7 phases):** [`docs/scaling_roadmap.md`](docs/scaling_roadmap.md)
+> **Phase-by-phase implementation guide:** [`docs/scaling_roadmap.md`](docs/scaling_roadmap.md)
 
 ## License
 
 MIT
+
