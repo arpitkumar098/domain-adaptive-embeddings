@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "domain-adaptive-embeddings"
+version = "0.1.0"
+description = "Fine-tune sentence embeddings on domain-specific corpora with rigorous IR evaluation"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Developer"},
+]
+keywords = [
+    "embeddings",
+    "fine-tuning",
+    "information-retrieval",
+    "contrastive-learning",
+    "RAG",
+    "NLP",
+    "medical-NLP",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    "sentence-transformers>=3.0.0",
+    "transformers>=4.40.0",
+    "torch>=2.1.0",
+    "faiss-cpu>=1.8.0",
+    "numpy>=1.26.0",
+    "pyyaml>=6.0.0",
+    "python-dotenv>=1.0.0",
+    "rich>=13.7.0",
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.111.0", "uvicorn[standard]>=0.30.0", "groq>=0.9.0"]
+eval = ["scikit-learn>=1.4.0", "scipy>=1.13.0", "matplotlib>=3.8.0", "plotly>=5.22.0"]
+dev = ["pytest>=8.0.0"]
+all = ["domain-adaptive-embeddings[api,eval,dev]"]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

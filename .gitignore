@@ -1,0 +1,42 @@
+# Environment
+.env
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Data (too large for git)
+data/raw/
+data/processed/
+data/training/*.jsonl
+data/evaluation/*.jsonl
+models/finetuned/
+
+# Results (regeneratable)
+results/plots/
+results/metrics/
+results/api.log
+results/experiments.json
+
+# Checkpoints (experimental artifacts)
+checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Testing
+.pytest_cache/

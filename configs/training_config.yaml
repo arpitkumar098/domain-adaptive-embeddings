@@ -1,0 +1,64 @@
+# =============================================================================
+# Training Configuration
+# Domain-Adaptive Embedding Fine-Tuning Pipeline
+# =============================================================================
+
+# Base model to fine-tune (MiniLM is much faster on CPU)
+base_model: "sentence-transformers/all-MiniLM-L6-v2"
+
+# Alternative base models (uncomment to try — bge-base is better but 6x slower on CPU):
+# base_model: "BAAI/bge-base-en-v1.5"
+# base_model: "BAAI/bge-small-en-v1.5"
+
+# Training hyperparameters
+training:
+  epochs: 3
+  batch_size: 16  # Smaller for CPU
+  learning_rate: 2.0e-5
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  gradient_accumulation_steps: 1
+  fp16: false  # Disabled for CPU (FP16 only helps on GPU)
+  evaluation_steps: 100
+  save_steps: 1000
+  max_grad_norm: 1.0
+
+# Loss function
+loss:
+  type: "MultipleNegativesRankingLoss"  # InfoNCE / contrastive loss
+  # Options: MultipleNegativesRankingLoss, TripletLoss, CosineSimilarityLoss
+
+# Matryoshka (multi-resolution) embeddings
+matryoshka:
+  enabled: true
+  dimensions: [384, 256, 128, 64]
+  # MiniLM max is 384 dims. Matryoshka lets you truncate to 64 with minimal quality loss
+  # When enabled, model produces useful embeddings at ALL these dimensions
+  # Trade accuracy for speed at inference time
+
+# Hard negative mining
+hard_negatives:
+  num_negatives_per_query: 5
+  min_similarity: 0.3  # Minimum cosine similarity to be considered "hard"
+  max_similarity: 0.85  # Maximum — above this it might actually be relevant
+  mining_batch_size: 256
+
+# Data
+data:
+  train_file: "data/training/train.jsonl"
+  val_file: "data/training/val.jsonl"
+  test_file: "data/training/test.jsonl"
+  max_seq_length: 512
+
+# Output
+output:
+  model_dir: "models/finetuned"
+  model_name: "domain-embedding-v1"
+  push_to_hub: false
+  hub_model_id: ""  # e.g., "your-username/legal-bge-finetuned"
+
+# Logging
+logging:
+  log_dir: "results/training_logs"
+  log_every_n_steps: 50
+  use_wandb: false  # Set true if you have Weights & Biases account
