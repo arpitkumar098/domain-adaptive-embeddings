@@ -64,9 +64,9 @@ def main():
     parser.add_argument(
         "--llm-provider",
         type=str,
-        choices=["google", "openai", "groq"],
+        choices=["google", "openai", "groq", "openrouter"],
         default="groq",
-        help="LLM provider for synthetic data generation (default: groq - free tier)",
+        help="LLM provider for synthetic data generation (default: groq)",
     )
     parser.add_argument(
         "--skip-mining",

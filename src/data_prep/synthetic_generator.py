@@ -106,7 +106,7 @@ class SyntheticDataGenerator:
     ):
         """
         Args:
-            llm_provider: 'google', 'openai', or 'groq'
+            llm_provider: 'google', 'openai', 'groq', or 'openrouter'
             model_name: Model to use (defaults to provider's default)
             queries_per_chunk: Number of queries to generate per chunk
             output_dir: Where to save generated pairs
@@ -118,7 +118,7 @@ class SyntheticDataGenerator:
 
         # Initialize LLM client
         if llm_provider == "google":
-            self.model_name = model_name or "gemini-2.0-flash"
+            self.model_name = model_name or "gemini-2.5-flash-lite"
             self._init_google()
         elif llm_provider == "openai":
             self.model_name = model_name or "gpt-4o-mini"
@@ -126,6 +126,9 @@ class SyntheticDataGenerator:
         elif llm_provider == "groq":
             self.model_name = model_name or "llama-3.3-70b-versatile"
             self._init_groq()
+        elif llm_provider == "openrouter":
+            self.model_name = model_name or "google/gemini-2.0-flash-001"
+            self._init_openrouter()
         else:
             raise ValueError(f"Unsupported provider: {llm_provider}")
 
@@ -171,7 +174,27 @@ class SyntheticDataGenerator:
             )
         self.client = Groq(api_key=api_key)
         console.print(
-            f"[bold green]✓ Initialized Groq ({self.model_name})[/bold green]"
+            f"[bold green]Initialized Groq ({self.model_name})[/bold green]"
+        )
+
+    def _init_openrouter(self):
+        """Initialize OpenRouter client (OpenAI-compatible, many models)."""
+        from openai import OpenAI
+
+        api_key = os.getenv("OPENROUTER_API_KEY")
+        if not api_key:
+            raise ValueError(
+                "OPENROUTER_API_KEY not found in environment. "
+                "Get your key at: https://openrouter.ai/keys"
+            )
+        self.client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=api_key,
+        )
+        # OpenRouter uses OpenAI-compatible API
+        self.llm_provider = "openai"
+        console.print(
+            f"[bold green]Initialized OpenRouter ({self.model_name})[/bold green]"
         )
 
     def generate_training_pairs(
@@ -382,11 +405,21 @@ Output ONLY the JSON array, nothing else."""
 
             except Exception as e:
                 error_str = str(e)
-                # Retry on rate limits with exponential backoff
-                if "429" in error_str or "RESOURCE_EXHAUSTED" in error_str or "rate" in error_str.lower():
-                    wait_time = 20 * (2 ** attempt)  # 20s, 40s, 80s, 160s, 320s
+                # Retry on rate limits AND transient server errors
+                retryable = (
+                    "429" in error_str
+                    or "503" in error_str
+                    or "500" in error_str
+                    or "RESOURCE_EXHAUSTED" in error_str
+                    or "UNAVAILABLE" in error_str
+                    or "rate" in error_str.lower()
+                    or "overloaded" in error_str.lower()
+                    or "high demand" in error_str.lower()
+                )
+                if retryable:
+                    wait_time = 15 * (2 ** attempt)  # 15s, 30s, 60s, 120s, 240s
                     console.print(
-                        f"[yellow]Rate limited (attempt {attempt + 1}/{max_retries}). "
+                        f"[yellow]Retrying (attempt {attempt + 1}/{max_retries}). "
                         f"Waiting {wait_time}s...[/yellow]"
                     )
                     time.sleep(wait_time)
