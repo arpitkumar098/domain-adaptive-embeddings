@@ -15,7 +15,9 @@ data/raw/
 data/processed/
 data/training/*.jsonl
 data/evaluation/*.jsonl
+data/medical_backup/
 models/finetuned/
+*.safetensors
 
 # Results (regeneratable)
 results/plots/
