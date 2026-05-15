@@ -118,7 +118,7 @@ class SyntheticDataGenerator:
 
         # Initialize LLM client
         if llm_provider == "google":
-            self.model_name = model_name or "gemini-2.5-flash-lite"
+            self.model_name = model_name or "gemini-2.5-flash"
             self._init_google()
         elif llm_provider == "openai":
             self.model_name = model_name or "gpt-4o-mini"
