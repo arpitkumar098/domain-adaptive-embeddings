@@ -12,7 +12,7 @@ base_model: "sentence-transformers/all-MiniLM-L6-v2"
 
 # Training hyperparameters
 training:
-  epochs: 3
+  epochs: 1  # Epoch 1 scored best (0.8307 NDCG) — prevents overfitting
   batch_size: 16  # Smaller for CPU
   learning_rate: 2.0e-5
   warmup_ratio: 0.1
